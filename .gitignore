@@ -1,0 +1,24 @@
+# Python 和本地环境
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# 本地数据、模型和运行产物
+/data/
+/models/
+/artifacts/*.npy
+/artifacts/*.sqlite3*
+/artifacts/mmlu_test_embeddings.json
+*.log
+
+# 本地参考材料和临时检查脚本
+/2 benchmark.html
+/Coresets Before Score Sets Evaluation-Unsupervised Prompt Subset Selection for LLM Benchmarks.pdf
+/tmp.py
