@@ -120,10 +120,16 @@ def evaluate(db, name, rows, source_hash, batch_size, row_ids):
           f"{invalid} invalid, run_id={run_id}", flush=True)
 
 
-def selected_rows(budget, rows, source_hash):
+def selected_rows(budget, rows, source_hash, selection_method="quantile"):
     artifacts = ROOT / "artifacts"
-    selection = json.loads((artifacts / "mmlu_facility_location.json").read_text())
-    submission = json.loads((artifacts / f"selection_{budget}.json").read_text())
+    if selection_method == "quantile":
+        manifest = artifacts / "quantile" / "mmlu_quantile.json"
+    else:
+        manifest = artifacts / "mmlu_facility_location.json"
+    selection = json.loads(manifest.read_text(encoding="utf-8"))
+    submission = json.loads(
+        (manifest.parent / f"selection_{budget}.json").read_text(encoding="utf-8")
+    )
     if selection["source_sha256"] != source_hash:
         raise ValueError("Selection was generated from a different Parquet file")
     indices = selection["runs"][str(budget)]["row_indices"]
@@ -146,7 +152,9 @@ def main():
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--limit", type=int, help="Evaluate the first N rows (default: 32)")
     target.add_argument("--budget", type=int, choices=(1000, 3000, 5000),
-                        help="Evaluate the saved Facility Location subset")
+                        help="Evaluate a saved subset")
+    parser.add_argument("--selection-method", choices=("quantile", "fl"), default="quantile",
+                        help="Subset method for --budget (default: quantile)")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--db", type=Path, default=ROOT / "artifacts/mmlu_evaluation.sqlite3")
     args = parser.parse_args()
@@ -163,7 +171,10 @@ def main():
     if len(rows) != 14042:
         raise ValueError(f"Expected 14042 MMLU rows, found {len(rows)}")
     source_hash = hashlib.sha256(SOURCE.read_bytes()).hexdigest()
-    row_ids = selected_rows(args.budget, rows, source_hash) if args.budget else range(limit)
+    row_ids = (
+        selected_rows(args.budget, rows, source_hash, args.selection_method)
+        if args.budget else range(limit)
+    )
     args.db.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(args.db)) as db:
         db.executescript("""
